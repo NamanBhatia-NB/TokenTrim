@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js build output
+.next/
+out/
+build/
+
+# Environment variables (never commit secrets)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Testing / coverage
+coverage/
+
+# Vercel
+.vercel/
+
+# OS / IDE / Assignment brief PDF
+.DS_Store
+Thumbs.db
+*.pdf
+*.tsbuildinfo
+next-env.d.ts

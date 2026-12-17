@@ -173,20 +173,42 @@ export async function extractWorkloadWithGemini(
   });
 
   try {
-    const response = await Promise.race([
-      ai.models.generateContent({
-        model: INTAKE_MODEL_ID,
-        contents: description,
-        config: {
-          systemInstruction: INTAKE_SYSTEM_PROMPT,
-          temperature: 0.1,
-          maxOutputTokens: 1200,
-          responseMimeType: "application/json",
-          responseSchema: INTAKE_RESPONSE_SCHEMA,
-        },
-      }),
-      timeoutPromise,
-    ]);
+    const candidateModels = [
+      INTAKE_MODEL_ID,
+      "gemini-3.1-flash-lite",
+      "gemini-2.5-flash-lite",
+    ];
+    let modelUsed = INTAKE_MODEL_ID;
+    let lastError: unknown = null;
+
+    const callAllModels = async () => {
+      for (const candidate of candidateModels) {
+        try {
+          modelUsed = candidate;
+          return await ai.models.generateContent({
+            model: candidate,
+            contents: description,
+            config: {
+              systemInstruction: INTAKE_SYSTEM_PROMPT,
+              temperature: 0.1,
+              maxOutputTokens: 1200,
+              responseMimeType: "application/json",
+              responseSchema: INTAKE_RESPONSE_SCHEMA,
+            },
+          });
+        } catch (err) {
+          lastError = err;
+          const msg = err instanceof Error ? err.message : String(err);
+          // Only fall over to backup flash-lite model on transient 503/429 availability spikes
+          if (!msg.includes("503") && !msg.includes("UNAVAILABLE") && !msg.includes("429")) {
+            throw err;
+          }
+        }
+      }
+      throw lastError ?? new Error("All intake models unavailable");
+    };
+
+    const response = await Promise.race([callAllModels(), timeoutPromise]);
 
     const inputTokens = response.usageMetadata?.promptTokenCount ?? 450;
     const outputTokens = response.usageMetadata?.candidatesTokenCount ?? 350;
@@ -212,7 +234,7 @@ export async function extractWorkloadWithGemini(
       ok: true,
       lines: parsed.lines,
       assumptionsNote: parsed.assumptionsNote,
-      modelUsed: INTAKE_MODEL_ID,
+      modelUsed,
     };
   } catch (err) {
     // Refund pre-reserved budget if request failed prior to completion

@@ -59,6 +59,15 @@ export default async function OgReportImage({
         )
       : 0;
 
+  const annualHeadline = `${formatUsd(totals.totalWithMeterlineAnnualSavings)} / yr`;
+  const spendComparison = `${formatUsd(totals.currentMonthlySpend)}/mo current → ${formatUsd(totals.withMeterlineMonthlySpend)}/mo optimized`;
+  const summaryFooter = `${lines.length} workload line(s)${
+    topLine
+      ? ` · ${topLine.currentModel.displayName} → ${topLine.targetModel.displayName}`
+      : ""
+  }`;
+  const reductionLabel = `${pct}% Monthly Cost Reduction`;
+
   return new ImageResponse(
     (
       <div
@@ -102,10 +111,11 @@ export default async function OgReportImage({
             >
               TT
             </span>
-            TokenTrim by Meterline
+            <span>TokenTrim by Meterline</span>
           </div>
           <div
             style={{
+              display: "flex",
               backgroundColor: "#064e3b",
               color: "#6ee7b7",
               padding: "10px 20px",
@@ -114,7 +124,7 @@ export default async function OgReportImage({
               fontWeight: 700,
             }}
           >
-            {pct}% Monthly Cost Reduction
+            {reductionLabel}
           </div>
         </div>
 
@@ -130,11 +140,10 @@ export default async function OgReportImage({
               lineHeight: 1.05,
             }}
           >
-            {formatUsd(totals.totalWithMeterlineAnnualSavings)} / yr
+            {annualHeadline}
           </div>
           <div style={{ fontSize: 28, color: "#cbd5e1", marginTop: 8 }}>
-            {formatUsd(totals.currentMonthlySpend)}/mo current →{" "}
-            {formatUsd(totals.withMeterlineMonthlySpend)}/mo optimized
+            {spendComparison}
           </div>
         </div>
 
@@ -149,12 +158,7 @@ export default async function OgReportImage({
             color: "#94a3b8",
           }}
         >
-          <span>
-            {lines.length} workload line(s)
-            {topLine
-              ? ` · ${topLine.currentModel.displayName} → ${topLine.targetModel.displayName}`
-              : ""}
-          </span>
+          <span>{summaryFooter}</span>
           <span style={{ color: "#6ee7b7" }}>tokentrim · deterministic audit</span>
         </div>
       </div>

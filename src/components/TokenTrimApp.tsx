@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
@@ -9,12 +10,31 @@ import {
   SlidersHorizontal,
   Sparkles,
 } from "lucide-react";
-import { analyzeWorkload } from "@/lib/cost-engine";
 import { DEFAULT_MANUAL_LINES, PRESET_DESCRIPTIONS } from "@/lib/defaults";
 import { MAX_INTAKE_DESCRIPTION_CHARS } from "@/lib/intake-schema";
 import type { CostAnalysisResult, WorkloadLineInput } from "@/lib/types";
-import { ResultsView } from "./ResultsView";
-import { WorkloadForm } from "./WorkloadForm";
+
+const WorkloadForm = dynamic(
+  () => import("./WorkloadForm").then((m) => m.WorkloadForm),
+  {
+    loading: () => (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        Loading workload builder...
+      </div>
+    ),
+  },
+);
+
+const ResultsView = dynamic(
+  () => import("./ResultsView").then((m) => m.ResultsView),
+  {
+    loading: () => (
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">
+        Rendering cost breakdown...
+      </div>
+    ),
+  },
+);
 
 const STORAGE_KEY = "tokentrim:workload:v1";
 const STORAGE_EVENT = "tokentrim-storage";
@@ -235,6 +255,7 @@ export function TokenTrimApp() {
         setReportId(data.id ?? null);
         if (data.warning) setCalcWarning(data.warning);
       } else {
+        const { analyzeWorkload } = await import("@/lib/cost-engine");
         const fallbackAnalysis = analyzeWorkload(lines);
         setAnalysis(fallbackAnalysis);
         setReportId(null);
@@ -244,6 +265,7 @@ export function TokenTrimApp() {
         );
       }
     } catch {
+      const { analyzeWorkload } = await import("@/lib/cost-engine");
       const fallbackAnalysis = analyzeWorkload(lines);
       setAnalysis(fallbackAnalysis);
       setReportId(null);
@@ -260,115 +282,80 @@ export function TokenTrimApp() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8 space-y-10">
-      {/* Top Navigation & Brand */}
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div className="flex items-center gap-3">
-          <div
-            aria-hidden="true"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-emerald-400 font-mono-nums font-bold text-lg shadow-xs"
-          >
-            TT
-          </div>
-          <div>
-            <p className="text-lg font-extrabold tracking-tight text-slate-900 leading-none">
-              TokenTrim{" "}
-              <span className="font-medium text-slate-600 text-sm">
-                by Meterline
-              </span>
-            </p>
-            <p className="mt-1 text-xs text-slate-600">
-              Deterministic LLM Cost Optimizer · 6 Providers · Verified Dec 2026
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleToggleAi(!aiEnabled)}
-            aria-pressed={!aiEnabled}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              aiEnabled
-                ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                : "border-amber-300 bg-amber-50 text-amber-950"
-            }`}
-          >
-            {aiEnabled ? (
-              <>
-                <Bot className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
-                AI Intake: On (Turn off)
-              </>
-            ) : (
-              <>
-                <PowerOff className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
-                AI Off (Manual Mode)
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            Reset form
-          </button>
-        </div>
-      </header>
-
-      {/* Hero Section */}
-      <section className="space-y-4">
-        <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-900">
-          Free Audit · No Login Required · Email Only If You Want to Save
-        </div>
-        <h1 className="max-w-3xl text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl leading-[1.1]">
-          Cut your LLM API bill without rewriting your app.
-        </h1>
-        <p className="max-w-2xl text-base text-slate-700 sm:text-lg">
-          Describe your workload in plain English or enter volumes manually. Get
-          instant model downgrades, caching, batch, and routing math.
-        </p>
-      </section>
-
-      {/* Mode Tabs */}
+    <div className="space-y-8">
+      {/* Mode Tabs & Controls */}
       <div className="space-y-6">
-        <div
-          role="tablist"
-          aria-label="Workload entry mode"
-          className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
-        >
-          <button
-            role="tab"
-            type="button"
-            aria-selected={mode === "intake"}
-            disabled={!aiEnabled}
-            onClick={() => updateStored({ mode: "intake" })}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              mode === "intake" && aiEnabled
-                ? "bg-slate-900 text-white"
-                : "text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-            }`}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="tablist"
+            aria-label="Workload entry mode"
+            className="inline-flex rounded-xl border border-slate-200 bg-white p-1 shadow-xs"
           >
-            <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Plain-English Intake (AI)
-          </button>
-          <button
-            role="tab"
-            type="button"
-            aria-selected={mode === "manual"}
-            onClick={() => updateStored({ mode: "manual" })}
-            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-              mode === "manual"
-                ? "bg-slate-900 text-white"
-                : "text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            Manual Workload Builder ({lines.length}{" "}
-            {lines.length === 1 ? "line" : "lines"})
-          </button>
+            <button
+              role="tab"
+              type="button"
+              aria-selected={mode === "intake"}
+              disabled={!aiEnabled}
+              onClick={() => updateStored({ mode: "intake" })}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                mode === "intake" && aiEnabled
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              }`}
+            >
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Plain-English Intake (AI)
+            </button>
+            <button
+              role="tab"
+              type="button"
+              aria-selected={mode === "manual"}
+              onClick={() => updateStored({ mode: "manual" })}
+              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition ${
+                mode === "manual"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              Manual Workload Builder ({lines.length}{" "}
+              {lines.length === 1 ? "line" : "lines"})
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleToggleAi(!aiEnabled)}
+              aria-pressed={!aiEnabled}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                aiEnabled
+                  ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                  : "border-amber-300 bg-amber-50 text-amber-950"
+              }`}
+            >
+              {aiEnabled ? (
+                <>
+                  <Bot className="h-3.5 w-3.5 text-emerald-700" aria-hidden="true" />
+                  AI Intake: On (Turn off)
+                </>
+              ) : (
+                <>
+                  <PowerOff className="h-3.5 w-3.5 text-amber-800" aria-hidden="true" />
+                  AI Off (Manual Mode)
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              Reset form
+            </button>
+          </div>
         </div>
 
         {intakeNotice && (
@@ -493,17 +480,6 @@ export function TokenTrimApp() {
 
       {/* Results Dashboard */}
       {analysis && <ResultsView analysis={analysis} reportId={reportId} />}
-
-      {/* Footer */}
-      <footer className="border-t border-slate-200 pt-8 pb-12 text-xs text-slate-600 flex flex-wrap items-center justify-between gap-4">
-        <p>
-          <strong>TokenTrim by Meterline</strong> — Deterministic cost engine
-          with zero AI in calculations.
-        </p>
-        <p>
-          Public share links strip email &amp; company info automatically.
-        </p>
-      </footer>
     </div>
   );
 }
